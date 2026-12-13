@@ -1,6 +1,7 @@
 package sniproxy
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -78,7 +79,7 @@ func (c *Config) sniLookupName(sni string) string {
 	}
 	for i := range name {
 		if name[i] == '.' {
-			if target, ok := c.sniDNSAliases["*"+name[i:]]; ok {
+			if target, ok := c.sniDNSAliases[name[i:]]; ok {
 				return target
 			}
 		}
@@ -193,9 +194,7 @@ func handleTLS(c *Config, conn net.Conn, l zerolog.Logger) error {
 	errc := make(chan error, 2)
 	go proxyCopy(errc, conn, target)
 	go proxyCopy(errc, target, conn)
-	<-errc
-	<-errc
-	return nil
+	return errors.Join(<-errc, <-errc)
 }
 
 // readClientHello reads the first TLS record from conn into buf.
